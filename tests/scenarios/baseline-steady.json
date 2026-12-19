@@ -1,0 +1,41 @@
+{
+  "name": "baseline-steady",
+  "description": "No meals, no disturbances, body matches profile. The loop should keep BG at target and do nothing dramatic.",
+  "start": "2024-01-01T00:00:00.000Z",
+  "duration_hours": 12,
+  "seed": 11,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "body": {
+    "start_bg": 100,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "expect": {
+    "tir_min": 97,
+    "tbr_70_max": 3,
+    "tbr_54_max": 1,
+    "tar_180_max": 5,
+    "insulin_per_day_max": 0.92
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 100,
+    "tbr_70": 0,
+    "tbr_54": 0,
+    "tar_180": 0,
+    "gri": 0,
+    "smb_count": 0,
+    "insulin_per_day": -0.08,
+    "carbs_req_events": 0
+  }
+}

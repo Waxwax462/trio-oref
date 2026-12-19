@@ -1,0 +1,40 @@
+{
+  "name": "sensor-noise",
+  "description": "Flat body, heavily noisy sensor (sd 12 mg/dL). Any insulin the loop delivers here is a reaction to noise, so net insulin and SMB count are the metrics that matter.",
+  "start": "2024-01-01T00:00:00.000Z",
+  "duration_hours": 12,
+  "seed": 61,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_always": true
+  },
+  "body": {
+    "start_bg": 110,
+    "isf": 50,
+    "noise_sd": 12
+  },
+  "expect": {
+    "tir_min": 78,
+    "tbr_70_max": 23.5,
+    "tbr_54_max": 2.4,
+    "tar_180_max": 5,
+    "insulin_per_day_max": 3.52
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 81.3,
+    "tbr_70": 18.8,
+    "tbr_54": 1.4,
+    "tar_180": 0,
+    "gri": 46,
+    "smb_count": 15,
+    "insulin_per_day": 2.52,
+    "carbs_req_events": 22
+  }
+}

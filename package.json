@@ -4,6 +4,9 @@
   "description": "openaps oref0 reference implementation of the reference design",
   "scripts": {
     "test": "make test",
+    "replay": "node bin/oref0-replay.js",
+    "replay:check": "node bin/oref0-replay.js --check",
+    "replay:record": "node bin/oref0-replay.js --record",
     "global-install": "npm install && sudo npm link && sudo npm link oref0 && sudo npm install -g && npm install -g"
   },
   "repository": {
@@ -81,6 +84,7 @@
     "oref0-radio-reboot": "./bin/oref0-radio-reboot.sh",
     "oref0-mmtune": "./bin/oref0-mmtune.sh",
     "oref0-raw": "./bin/oref0-raw.js",
+    "oref0-replay": "./bin/oref0-replay.js",
     "oref0-reset-git": "./bin/oref0-reset-git.sh",
     "oref0-reset-usb": "./bin/oref0-reset-usb.sh",
     "oref0-set-device-clocks": "./bin/oref0-set-device-clocks.sh",

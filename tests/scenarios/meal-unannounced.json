@@ -1,0 +1,49 @@
+{
+  "name": "meal-unannounced",
+  "description": "40 g eaten without any carb entry and without a bolus. This is the UAM / FR-06 case: the loop only sees the rise.",
+  "start": "2024-01-01T06:00:00.000Z",
+  "duration_hours": 8,
+  "seed": 31,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 8,
+    "enableUAM": true,
+    "enableSMB_always": true
+  },
+  "body": {
+    "start_bg": 110,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "meals": [
+    {
+      "at_minutes": 60,
+      "grams": 40,
+      "announced": false,
+      "delay": 15,
+      "duration": 150
+    }
+  ],
+  "expect": {
+    "tir_min": 76,
+    "tbr_70_max": 3,
+    "tbr_54_max": 1,
+    "tar_180_max": 26,
+    "insulin_per_day_max": 15.45
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 79.2,
+    "tbr_70": 0,
+    "tbr_54": 0,
+    "tar_180": 20.8,
+    "gri": 16.6,
+    "smb_count": 21,
+    "insulin_per_day": 12.36,
+    "carbs_req_events": 0
+  }
+}

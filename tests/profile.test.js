@@ -102,3 +102,39 @@ describe('Profile', function ( ) {
 
 
 });
+
+describe('isfLookup', function () {
+    var isfLookup = require('../lib/profile/isf');
+
+    var morningAndEvening = { units: 'mg/dL', sensitivities: [
+        { offset: 0, sensitivity: 40, start: '00:00:00' }
+        , { offset: 720, sensitivity: 80, start: '12:00:00' }
+    ] };
+
+    it('should pick the segment covering the given time', function () {
+        isfLookup(morningAndEvening, new Date('2024-01-01T06:00:00')).should.equal(40);
+        isfLookup(morningAndEvening, new Date('2024-01-01T18:00:00')).should.equal(80);
+    });
+
+    it('should not carry a previous schedule over to the next call', function () {
+        // regression: a module-level cache used to pin the first answer for the
+        // lifetime of the process, so an edited ISF profile was ignored
+        var low = { units: 'mg/dL', sensitivities: [{ offset: 0, sensitivity: 50, start: '00:00:00' }] };
+        var high = { units: 'mg/dL', sensitivities: [{ offset: 0, sensitivity: 100, start: '00:00:00' }] };
+        var when = new Date('2024-01-01T12:00:00');
+        isfLookup(low, when).should.equal(50);
+        isfLookup(high, when).should.equal(100);
+        isfLookup(low, when).should.equal(50);
+    });
+
+    it('should not mutate the schedule it was given', function () {
+        var schedule = { units: 'mg/dL', sensitivities: [{ offset: 0, sensitivity: 55, start: '00:00:00' }] };
+        var before = JSON.stringify(schedule);
+        isfLookup(schedule, new Date('2024-01-01T09:00:00'));
+        JSON.stringify(schedule).should.equal(before);
+    });
+
+    it('should reject a schedule that does not start at midnight', function () {
+        isfLookup({ sensitivities: [{ offset: 60, sensitivity: 40 }] }, new Date('2024-01-01T09:00:00')).should.equal(-1);
+    });
+});

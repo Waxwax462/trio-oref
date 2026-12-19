@@ -1,0 +1,57 @@
+{
+  "name": "meal-fat-protein",
+  "description": "60 g announced but absorbing over 6 h with a 60 min delay (pizza-style). Tests remainingCATime handling and late rises.",
+  "start": "2024-01-01T18:00:00.000Z",
+  "duration_hours": 10,
+  "seed": 41,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 8,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true,
+    "maxMealAbsorptionTime": 8
+  },
+  "body": {
+    "start_bg": 110,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "meals": [
+    {
+      "at_minutes": 60,
+      "grams": 60,
+      "announced": true,
+      "delay": 60,
+      "duration": 360
+    }
+  ],
+  "boluses": [
+    {
+      "at_minutes": 60,
+      "units": 3
+    }
+  ],
+  "expect": {
+    "tir_min": 58,
+    "tbr_70_max": 29.13,
+    "tbr_54_max": 22.88,
+    "tar_180_max": 20.8,
+    "insulin_per_day_max": 9.32
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 60.8,
+    "tbr_70": 23.3,
+    "tbr_54": 18.3,
+    "tar_180": 15.8,
+    "gri": 79.5,
+    "smb_count": 24,
+    "insulin_per_day": 7.46,
+    "carbs_req_events": 22
+  }
+}
