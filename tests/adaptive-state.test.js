@@ -193,12 +193,30 @@ describe('FR-02 adaptive_state', function () {
                 , autosens, meal_data, tempBasalFunctions, opts);
         }
 
-        // deliverAt is wall-clock and differs between two calls; adaptive_state is
-        // the feature under test. Everything else is the dosing decision.
+        /*
+          What counts as "the dosing decision" for this comparison.
+
+          Dropped: deliverAt (wall-clock, differs between any two calls),
+          adaptive_state (the feature under test), and the two FR-03 telemetry
+          fields that report on the container itself. Those two *should* differ -
+          a caller that passed a corrupt state is told so - and asserting they do
+          not would be asserting the telemetry is broken.
+
+          Everything else stays in, including decision.branch and limits_hit: if
+          carrying a state ever sent a cycle down a different branch or tripped a
+          different cap, that is precisely the regression this must catch.
+        */
         function dosing(rT) {
             var copy = Object.assign({}, rT);
             delete copy.adaptive_state;
             delete copy.deliverAt;
+
+            if (copy.decision && copy.decision.adaptation) {
+                var adaptation = Object.assign({}, copy.decision.adaptation);
+                delete adaptation.adaptive_state_reset;
+                delete adaptation.adaptive_state_reset_reason;
+                copy.decision = Object.assign({}, copy.decision, { adaptation: adaptation });
+            }
             return copy;
         }
 
