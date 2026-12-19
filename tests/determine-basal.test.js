@@ -69,18 +69,22 @@ describe('determine-basal', function ( ) {
     var meal_data = {"carbs":50,"nsCarbs":50,"bwCarbs":0,"journalCarbs":0,"mealCOB":0,"currentDeviation":0,"maxDeviation":0,"minDeviation":0,"slopeFromMaxDeviation":0,"slopeFromMinDeviation":0,"allDeviations":[0,0,0,0,0],"bwFound":false}
 
     /*
-      Trio has no target *range*: lib/profile/targets.js sets bgTargets.high = bgTargets.low
-      and determine-basal.js derives both min_bg and max_bg from the single profile target.
-      The inherited oref0 expectations below assumed a 110-120 range, where a BG of 115 was
-      "in range: no temp required". Under Trio semantics the same BG is above target and
-      gets a (small) high temp. The assertions document Trio's behaviour; see FR-04.
+      These expectations assume a 110-120 target range, and they are correct again.
+
+      While max_bg was being overwritten with the single profile target (FR-04), the
+      range collapsed to a point and a BG of 115 counted as above target. For an
+      ordinary Trio profile target that collapse is invisible - targets.js sets
+      high = low, so both ends are equal anyway - but this fixture sets max_bg 120
+      and min_bg 110, the same shape a *ranged temp target* produces, and there the
+      flattening was a real behaviour change.
     */
-    it('should high-temp when above the single target w/o IOB (was: in range)', function () {
+    it('should not high-temp when in range w/o IOB', function () {
         var currenttemp = {"duration":30,"rate":1.5,"temp":"absolute"};
         var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
-        output.rate.should.be.above(profile.current_basal);
+        // 115 sits inside 110-120: the running 1.5U/hr high temp is replaced by neutral basal
+        output.rate.should.equal(profile.current_basal);
         output.duration.should.equal(30);
-        output.reason.should.match(/Eventual BG .*>= 110/);
+        output.reason.should.match(/in range: no temp required/);
     });
 
     //it('should let low temp run in range w/o IOB', function () {
@@ -114,9 +118,8 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":6,"glucose":75,"long_avgdelta":6,"short_avgdelta":6};
         var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
-        // Target 110: BG 75 rising at +6 projects to 111, i.e. above target under Trio's
-        // single-target semantics, so a small high temp is requested instead of neutral basal.
-        output.rate.should.be.above(profile.current_basal);
+        // BG 75 rising at +6 projects to 111, inside the 110-120 range, so neutral basal.
+        output.rate.should.equal(profile.current_basal);
         output.duration.should.equal(30);
     });
 
@@ -345,10 +348,11 @@ describe('determine-basal', function ( ) {
         //(typeof output.rate).should.equal('undefined');
         //(typeof output.duration).should.equal('undefined');
         //console.log(profile, output);
-        // see note above: no in-range band under Trio's single target
-        output.rate.should.be.above(profile.current_basal);
+        // eventualBG 119 lands inside the 110-120 range, so the current basal is
+        // set as a temp rather than a correction being requested
+        output.rate.should.equal(profile.current_basal);
         output.duration.should.equal(30);
-        output.reason.should.match(/Eventual BG .*>= 110/);
+        output.reason.should.match(/in range: no temp required/);
     });
 
 
@@ -368,7 +372,7 @@ describe('determine-basal', function ( ) {
         var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
-        output.reason.should.match(/Eventual BG .*>= 110/); // single target, not a 110-120 range
+        output.reason.should.match(/Eventual BG .*>= 120/); // above the top of the range
     });
 
     it('should cancel high-temp when high and avg. delta falling faster than BGI', function () {
