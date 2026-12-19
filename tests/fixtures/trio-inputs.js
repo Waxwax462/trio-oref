@@ -63,8 +63,12 @@ function customVariables(overrides) {
         microBolusAllowed: true,
         currentTime: new Date(...),
         preferences: { useNewFormula: true, sigmoid: true },
-        customVariables: { currentTDD: 45 }
+        customVariables: { currentTDD: 45 },
+        adaptive_state: {}
     })
+
+  Omitting `adaptive_state` is not the same as passing `{}`: omitted means the
+  caller predates FR-02 and gets a result object without the field at all.
 */
 function wrap(determine_basal) {
     return function determine(glucose_status, currenttemp, iob_data, profile,
@@ -86,6 +90,9 @@ function wrap(determine_basal) {
             , 'basalprofile' in opts ? opts.basalprofile : []
             , customVariables(opts.customVariables)
             , 'middleWare' in opts ? opts.middleWare : ''
+            // FR-02: only forwarded when the caller opts in, so the default call
+            // stays on the pre-adaptive_state code path.
+            , 'adaptive_state' in opts ? opts.adaptive_state : undefined
         );
     };
 }

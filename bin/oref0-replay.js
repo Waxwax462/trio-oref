@@ -16,6 +16,7 @@
     oref0-replay --record                      rewrite each scenario's `expect`
                                                guardrails from the current run
     oref0-replay --verbose                     per-cycle trace, algorithm logs included
+    oref0-replay --adaptive-state              carry FR-02 adaptation state between cycles
 
   The simulated body is intentionally simple (see lib/sim/patient.js): absolute
   numbers are not clinical predictions. The purpose is comparing two algorithm
@@ -30,7 +31,7 @@ var metrics = require('../lib/replay/metrics');
 var SCENARIO_DIR = path.join(__dirname, '..', 'tests', 'scenarios');
 
 function parseArgs(argv) {
-    var opts = { scenarios: [], verbose: false, check: false, branches: false, record: false, json: null, compare: null };
+    var opts = { scenarios: [], verbose: false, check: false, branches: false, record: false, json: null, compare: null, adaptiveState: false };
     for (var i = 0; i < argv.length; i++) {
         var arg = argv[i];
         if (arg === '--scenario' || arg === '-s') { opts.scenarios.push(argv[++i]); }
@@ -40,6 +41,7 @@ function parseArgs(argv) {
         else if (arg === '--check') { opts.check = true; }
         else if (arg === '--record') { opts.record = true; }
         else if (arg === '--branches') { opts.branches = true; }
+        else if (arg === '--adaptive-state') { opts.adaptiveState = true; }
         else if (arg === '--help' || arg === '-h') { opts.help = true; }
         else { opts.scenarios.push(arg); }
     }
@@ -140,7 +142,7 @@ function main() {
     var failed = 0;
 
     scenarios.forEach(function (scenario) {
-        var result = engine.run(scenario, { verbose: opts.verbose });
+        var result = engine.run(scenario, { verbose: opts.verbose, adaptiveState: opts.adaptiveState });
         var summary = metrics.summarize(result.cycles);
         report.runs[scenario.name] = { summary: summary, cycles: result.cycles };
 
