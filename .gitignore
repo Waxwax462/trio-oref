@@ -35,3 +35,6 @@ bin/__pycache__
 
 bash-unit-test-temp
 
+
+# replay harness output
+replay-out/

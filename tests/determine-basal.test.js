@@ -54,6 +54,9 @@ describe('round_basal', function ( ) {
 describe('determine-basal', function ( ) {
     var determine_basal = require('../lib/determine-basal/determine-basal');
     var tempBasalFunctions = require('../lib/basal-set-temp');
+    // Trio's determine_basal takes more arguments than upstream oref0; the wrapper
+    // fills the Trio-specific ones with neutral values. See tests/fixtures/trio-inputs.js
+    var determine = require('./fixtures/trio-inputs').wrap(determine_basal);
 
    //function determine_basal(glucose_status, currenttemp, iob_data, profile)
 
@@ -65,15 +68,19 @@ describe('determine-basal', function ( ) {
     var profile = {"max_iob":2.5,"dia":3,"type":"current","current_basal":0.9,"max_daily_basal":1.3,"max_basal":3.5,"max_bg":120,"min_bg":110,"sens":40,"carb_ratio":10};
     var meal_data = {"carbs":50,"nsCarbs":50,"bwCarbs":0,"journalCarbs":0,"mealCOB":0,"currentDeviation":0,"maxDeviation":0,"minDeviation":0,"slopeFromMaxDeviation":0,"slopeFromMinDeviation":0,"allDeviations":[0,0,0,0,0],"bwFound":false}
 
-    it('should cancel high temp when in range w/o IOB', function () {
+    /*
+      Trio has no target *range*: lib/profile/targets.js sets bgTargets.high = bgTargets.low
+      and determine-basal.js derives both min_bg and max_bg from the single profile target.
+      The inherited oref0 expectations below assumed a 110-120 range, where a BG of 115 was
+      "in range: no temp required". Under Trio semantics the same BG is above target and
+      gets a (small) high temp. The assertions document Trio's behaviour; see FR-04.
+    */
+    it('should high-temp when above the single target w/o IOB (was: in range)', function () {
         var currenttemp = {"duration":30,"rate":1.5,"temp":"absolute"};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
-        //output.rate.should.equal(0);
-        //output.duration.should.equal(0);
-        //console.error(output);
-        output.rate.should.equal(0.9);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        output.rate.should.be.above(profile.current_basal);
         output.duration.should.equal(30);
-        //output.reason.should.match(/in range.*/);
+        output.reason.should.match(/Eventual BG .*>= 110/);
     });
 
     //it('should let low temp run in range w/o IOB', function () {
@@ -88,7 +95,7 @@ describe('determine-basal', function ( ) {
     // low glucose suspend test cases
     it('should temp to 0 when low w/o IOB', function () {
         var glucose_status = {"delta":-5,"glucose":75,"long_avgdelta":-5,"short_avgdelta":-5};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0);
         output.duration.should.be.above(29);
         //output.reason.should.match(/BG 75<80/);
@@ -97,7 +104,7 @@ describe('determine-basal', function ( ) {
     it('should not extend temp to 0 when <10m elapsed', function () {
         var currenttemp = {"duration":57,"rate":0,"temp":"absolute"};
         var glucose_status = {"delta":-5,"glucose":75,"long_avgdelta":-5,"short_avgdelta":-5};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         (typeof output.rate).should.equal('undefined');
         (typeof output.duration).should.equal('undefined');
@@ -105,11 +112,12 @@ describe('determine-basal', function ( ) {
 
     it('should do nothing when low and rising w/o IOB', function () {
         var glucose_status = {"delta":6,"glucose":75,"long_avgdelta":6,"short_avgdelta":6};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
-        output.rate.should.equal(0.9);
+        // Target 110: BG 75 rising at +6 projects to 111, i.e. above target under Trio's
+        // single-target semantics, so a small high temp is requested instead of neutral basal.
+        output.rate.should.be.above(profile.current_basal);
         output.duration.should.equal(30);
-        //output.reason.should.match(/75<80.*setting current basal/);
     });
 
     //it('should do nothing when low and rising w/ negative IOB', function () {
@@ -134,7 +142,7 @@ describe('determine-basal', function ( ) {
     it('should temp to zero when rising slower than BGI', function () {
         var glucose_status = {"delta":1,"glucose":75,"long_avgdelta":1,"short_avgdelta":1};
         var iob_data = {"iob":-0.5,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.equal(0);
         output.duration.should.equal(30);
@@ -144,7 +152,7 @@ describe('determine-basal', function ( ) {
     it('should temp to 0 when low and falling, regardless of BGI', function () {
         var glucose_status = {"delta":-1,"glucose":75,"long_avgdelta":-1,"short_avgdelta":-1};
         var iob_data = {"iob":1,"activity":0.01,"bolussnooze":0.5};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.equal(0);
         output.duration.should.be.above(29);
@@ -176,7 +184,7 @@ describe('determine-basal', function ( ) {
     it('should high-temp when > 80-ish and rising w/ lots of negative IOB', function () {
         var glucose_status = {"delta":5,"glucose":85,"long_avgdelta":5,"short_avgdelta":5};
         var iob_data = {"iob":-1,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
         output.reason.should.match(/no temp, setting/);
@@ -185,7 +193,7 @@ describe('determine-basal', function ( ) {
     it('should high-temp when > 180-ish and rising but not more then maxSafeBasal', function () {
         var glucose_status = {"delta":5,"glucose":185,"long_avgdelta":5,"short_avgdelta":5};
         var iob_data = {"iob":0,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.reason.should.match(/.*, adj. req. rate:.* to maxSafeBasal:.*, no temp, setting/);
     });
 
@@ -193,7 +201,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":5,"glucose":145,"long_avgdelta":5,"short_avgdelta":5};
         var currenttemp = {"duration":160,"rate":1.9,"temp":"absolute"};
         var iob_data = {"iob":0,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.duration.should.equal(30);
         output.reason.should.match(/.* > 2.*insulinReq. Setting temp.*/);
     });
@@ -202,7 +210,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":5,"glucose":145,"long_avgdelta":5,"short_avgdelta":5};
         var currenttemp = {"duration":30,"rate":3.5,"temp":"absolute"};
         var iob_data = {"iob":0,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         (typeof output.rate).should.equal('undefined');
         (typeof output.duration).should.equal('undefined');
@@ -213,7 +221,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":5,"glucose":145,"long_avgdelta":5,"short_avgdelta":5};
         var currenttemp = {"duration":30,"rate":1.1,"temp":"absolute"};
         var iob_data = {"iob":0,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.duration.should.equal(30);
         output.reason.should.match(/Eventual BG .*>.*, temp/);
     });
@@ -221,7 +229,7 @@ describe('determine-basal', function ( ) {
     it('should stop high-temp when iob is near max_iob.', function () {
         var glucose_status = {"delta":5,"glucose":485,"long_avgdelta":5,"short_avgdelta":5};
         var iob_data = {"iob":3.5,"activity":0.05,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.9);
         output.duration.should.equal(30);
         output.reason.should.match(/IOB .* > max_iob .*/);
@@ -230,7 +238,7 @@ describe('determine-basal', function ( ) {
     it('should temp to 0 when LOW w/ positive IOB', function () {
         var glucose_status = {"delta":0,"glucose":39,"long_avgdelta":0.1,"short_avgdelta":0};
         var iob_data = {"iob":1,"activity":0.01,"bolussnooze":0.5};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0);
         output.duration.should.be.above(29);
         //output.reason.should.match(/BG 39<80/);
@@ -239,7 +247,7 @@ describe('determine-basal', function ( ) {
     it('should low temp when LOW w/ negative IOB', function () {
         var glucose_status = {"delta":0,"glucose":39,"long_avgdelta":0.1,"short_avgdelta":0};
         var iob_data = {"iob":-2.5,"activity":-0.03,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.below(0.8);
         output.duration.should.be.above(29);
         //output.reason.should.match(/BG 39<80/);
@@ -248,7 +256,7 @@ describe('determine-basal', function ( ) {
     it('should temp to 0 when LOW w/ no IOB', function () {
         var glucose_status = {"delta":0,"glucose":39,"long_avgdelta":0.1,"short_avgdelta":0};
         var iob_data = {"iob":0,"activity":0,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0);
         output.duration.should.be.above(29);
         //output.reason.should.match(/BG 39<80/);
@@ -260,7 +268,7 @@ describe('determine-basal', function ( ) {
 
     it('should low-temp when eventualBG < min_bg', function () {
         var glucose_status = {"delta":-3,"glucose":110,"long_avgdelta":-1,"short_avgdelta":-1};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.be.below(0.8);
         output.duration.should.be.above(29);
@@ -270,7 +278,7 @@ describe('determine-basal', function ( ) {
     it('should low-temp when eventualBG < min_bg with delta > exp. delta', function () {
         var glucose_status = {"delta":-5,"glucose":115,"long_avgdelta":-6,"short_avgdelta":-6};
         var iob_data = {"iob":2,"activity":0.05,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.be.below(0.2);
         output.duration.should.be.above(29);
@@ -280,7 +288,7 @@ describe('determine-basal', function ( ) {
     it('should low-temp when eventualBG < min_bg with delta > exp. delta', function () {
         var glucose_status = {"delta":-2,"glucose":156,"long_avgdelta":-1.33,"short_avgdelta":-1.33};
         var iob_data = {"iob":3.51,"activity":0.06,"bolussnooze":0.08};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.be.below(0.8);
         output.duration.should.equal(30);
@@ -290,7 +298,7 @@ describe('determine-basal', function ( ) {
     it('should low-temp much less when eventualBG < min_bg with delta barely negative', function () {
         var glucose_status = {"delta":-1,"glucose":115,"long_avgdelta":-1,"short_avgdelta":-1};
         var iob_data = {"iob":2,"activity":0.05,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(0.3);
         output.rate.should.be.below(0.8);
         output.duration.should.equal(30);
@@ -311,7 +319,7 @@ describe('determine-basal', function ( ) {
         var currenttemp = {"duration":20,"rate":0.5,"temp":"absolute"};
         var glucose_status = {"delta":3,"glucose":85,"long_avgdelta":3,"short_avgdelta":3};
         var iob_data = {"iob":-0.7,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(0.8);
         output.duration.should.equal(30);
         //output.rate.should.equal(0);
@@ -323,7 +331,7 @@ describe('determine-basal', function ( ) {
         var currenttemp = {"duration":20,"rate":0.5,"temp":"absolute"};
         var glucose_status = {"delta":3,"glucose":85,"long_avgdelta":3,"short_avgdelta":3};
         var iob_data = {"iob":-0.7,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.be.above(0.8);
         output.duration.should.equal(30);
@@ -333,20 +341,21 @@ describe('determine-basal', function ( ) {
         var currenttemp = {"duration":0,"rate":0.5,"temp":"absolute"};
         var glucose_status = {"delta":3,"glucose":85,"long_avgdelta":3,"short_avgdelta":3};
         var iob_data = {"iob":-0.7,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //(typeof output.rate).should.equal('undefined');
         //(typeof output.duration).should.equal('undefined');
         //console.log(profile, output);
-        output.rate.should.equal(0.9);
+        // see note above: no in-range band under Trio's single target
+        output.rate.should.be.above(profile.current_basal);
         output.duration.should.equal(30);
-        output.reason.should.match(/in range.*setting current basal/);
+        output.reason.should.match(/Eventual BG .*>= 110/);
     });
 
 
     it('should low-temp when low and rising slower than BGI', function () {
         var glucose_status = {"delta":1,"glucose":85,"long_avgdelta":1,"short_avgdelta":1};
         var iob_data = {"iob":-0.5,"activity":-0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.below(0.8);
         output.duration.should.equal(30);
         //output.reason.should.match(/setting/);
@@ -356,17 +365,17 @@ describe('determine-basal', function ( ) {
 
     it('should high-temp when eventualBG > max_bg', function () {
         var glucose_status = {"delta":+3,"glucose":120,"long_avgdelta":0,"short_avgdelta":+1};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
-        output.reason.should.match(/Eventual BG .*>= 120/);
+        output.reason.should.match(/Eventual BG .*>= 110/); // single target, not a 110-120 range
     });
 
     it('should cancel high-temp when high and avg. delta falling faster than BGI', function () {
         var currenttemp = {"duration":20,"rate":2,"temp":"absolute"};
         var glucose_status = {"delta":-5,"glucose":175,"long_avgdelta":-5,"short_avgdelta":-5};
         var iob_data = {"iob":1,"activity":0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.9);
         output.duration.should.equal(30);
         //output.reason.should.match(/.*; cancel/);
@@ -379,7 +388,7 @@ describe('determine-basal', function ( ) {
         var currenttemp = {"duration":20,"rate":2,"temp":"absolute"};
         var glucose_status = {"delta":-5,"glucose":175,"long_avgdelta":-4,"short_avgdelta":-4};
         var iob_data = {"iob":1,"activity":0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.9);
         output.duration.should.equal(30);
         output.reason.should.match(/Eventual BG.*>.*but.*Delta.*< Exp.*/);
@@ -389,7 +398,7 @@ describe('determine-basal', function ( ) {
         var currenttemp = {"duration":0,"rate":0,"temp":"absolute"};
         var glucose_status = {"delta":-5,"glucose":175,"long_avgdelta":-4,"short_avgdelta":-4};
         var iob_data = {"iob":1,"activity":0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //(typeof output.rate).should.equal('undefined');
         //(typeof output.duration).should.equal('undefined');
         output.rate.should.equal(0.9);
@@ -400,7 +409,7 @@ describe('determine-basal', function ( ) {
     it('should high-temp when high and falling slower than BGI', function () {
         var glucose_status = {"delta":-1,"glucose":175,"long_avgdelta":-1,"short_avgdelta":-1};
         var iob_data = {"iob":1,"activity":0.01,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
         output.reason.should.match(/no temp, setting/);
@@ -409,7 +418,7 @@ describe('determine-basal', function ( ) {
     it('should high-temp when high and falling slowly with low insulin activity', function () {
         var glucose_status = {"delta":-1,"glucose":300,"long_avgdelta":-1,"short_avgdelta":-1};
         var iob_data = {"iob":0.5,"activity":0.005,"bolussnooze":0};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.above(2.5);
         output.duration.should.equal(30);
         output.reason.should.match(/no temp, setting/);
@@ -439,13 +448,13 @@ describe('determine-basal', function ( ) {
     //});
 
     it('should profile.current_basal be undefined return error', function () {
-      var result = determine_basal(undefined,undefined,undefined,undefined);
+      var result = determine(undefined,undefined,undefined,undefined);
       result.error.should.equal('Error: could not get current basal rate');
     });
 
     it('should let low-temp run when bg < 30 (Dexcom is in ???)', function () {
         var currenttemp = {"duration":30,"rate":0,"temp":"absolute"};
-        var output = determine_basal({glucose:10},currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine({glucose:10},currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         (typeof output.rate).should.equal('undefined');
         output.reason.should.match(/CGM is calibrating/);
@@ -453,19 +462,20 @@ describe('determine-basal', function ( ) {
 
     it('should cancel high-temp when bg < 30 (Dexcom is in ???)', function () {
         var currenttemp = {"duration":30,"rate":2,"temp":"absolute"};
-        var output = determine_basal({glucose:10},currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine({glucose:10},currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.be.below(1);
-        output.reason.should.match(/Canceling high temp/);
+        // wording changed when the branch started setting an explicit neutral temp
+        output.reason.should.match(/Replacing high temp basal/);
     });
 
     it('profile should contain min_bg,max_bg', function () {
-      var result = determine_basal({glucose:100},undefined, undefined, {"current_basal":0.0}, autosens, meal_data, tempBasalFunctions);
+      var result = determine({glucose:100},undefined, undefined, {"current_basal":0.0}, autosens, meal_data, tempBasalFunctions);
       result.error.should.equal('Error: could not determine target_bg. ');
     });
 
     it('iob_data should not be undefined', function () {
-      var result = determine_basal({glucose:100},undefined, undefined, {"current_basal":0.0, "max_bg":100,"min_bg":1100}, autosens, meal_data, tempBasalFunctions);
+      var result = determine({glucose:100},undefined, undefined, {"current_basal":0.0, "max_bg":100,"min_bg":1100}, autosens, meal_data, tempBasalFunctions);
       result.error.should.equal('Error: iob_data undefined. ');
     });
 
@@ -476,7 +486,7 @@ describe('determine-basal', function ( ) {
 
 /*
     it('should return error eventualBG if something went wrong', function () {
-      var result = determine_basal({glucose:100}, undefined,{"activity":0, "iob":0,"bolussnooze":0}, {"current_basal":0.0, "sens":NaN}, autosens, meal_data, tempBasalFunctions);
+      var result = determine({glucose:100}, undefined,{"activity":0, "iob":0,"bolussnooze":0}, {"current_basal":0.0, "sens":NaN}, autosens, meal_data, tempBasalFunctions);
       result.error.should.equal('Error: could not calculate eventualBG');
     });
 */
@@ -499,7 +509,7 @@ describe('determine-basal', function ( ) {
         var meal_data = {"carbs":65,"boluses":4, "mealCOB":65};
         var currenttemp = {"duration":29,"rate":1.3,"temp":"absolute"};
         var profile = {"max_iob":3,"type":"current","dia":3,"current_basal":1.3,"max_daily_basal":1.3,"max_basal":3.5,"min_bg":105,"max_bg ":105,"sens":40,"carb_ratio":10}
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         (typeof output.rate).should.equal('undefined');
         (typeof output.duration).should.equal('undefined');
@@ -535,7 +545,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":10,"glucose":120,"avgdelta":10};
         var iob_data = {"iob":0.4,"activity":0,"bolussnooze":0.7,"basaliob":-0.3};
         var meal_data = {"carbs":20,"boluses":1, "mealCOB":20};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         output.rate.should.be.above(1.8);
         output.duration.should.equal(30);
@@ -547,7 +557,7 @@ describe('determine-basal', function ( ) {
         var iob_data = {"iob":0.5,"activity":0.01,"bolussnooze":0.6,"basaliob":-0.1};
         var meal_data = {"carbs":20,"boluses":1, "mealCOB":20};
         var currenttemp = {"duration":10,"rate":2,"temp":"absolute"};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         output.rate.should.be.above(2.2);
         output.duration.should.equal(30);
@@ -559,7 +569,7 @@ describe('determine-basal', function ( ) {
         var iob_data = {"iob":0.9,"activity":0.02,"bolussnooze":0.5,"basaliob":0.4};
         var meal_data = {"carbs":20,"boluses":1, "mealCOB":20};
         var currenttemp = {"duration":30,"rate":2.5,"temp":"absolute"};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.be.below(1.5);
     });
 
@@ -568,7 +578,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":4,"glucose":120,"avgdelta":4};
         var iob_data = {"iob":6,"activity":0,"bolussnooze":6,"basaliob":0,"hightempinsulin":0};
         var meal_data = {"carbs":120,"boluses":6, "mealCOB":120};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
@@ -579,7 +589,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":4,"glucose":140,"avgdelta":4};
         var iob_data = {"iob":6.5,"activity":0.01,"bolussnooze":5.5,"basaliob":1,"hightempinsulin":1};
         var meal_data = {"carbs":120,"boluses":6, "mealCOB":100};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
@@ -590,7 +600,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":4,"glucose":160,"avgdelta":4};
         var iob_data = {"iob":7.0,"activity":0.02,"bolussnooze":5.0,"basaliob":2,"hightempinsulin":2};
         var meal_data = {"carbs":120,"boluses":6, "mealCOB":80};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         output.rate.should.be.above(1);
         output.duration.should.equal(30);
@@ -601,7 +611,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":1,"glucose":160,"avgdelta":1};
         var iob_data = {"iob":7.0,"activity":0.02,"bolussnooze":5.0,"basaliob":2};
         var meal_data = {"carbs":120,"boluses":6, "mealCOB":80};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         //should.not.exist(output.rate);
         //should.not.exist(output.duration);
@@ -615,7 +625,7 @@ describe('determine-basal', function ( ) {
         var iob_data = {"iob":7.0,"activity":0.03,"bolussnooze":5.0,"basaliob":2};
         var meal_data = {"carbs":120,"boluses":6, "mealCOB":80};
         var currenttemp = {"duration":15,"rate":2.5,"temp":"absolute"};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.9);
         output.duration.should.equal(30);
         //output.rate.should.equal(0);
@@ -626,7 +636,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":1,"glucose":160,"avgdelta":1};
         var iob_data = {"iob":7.0,"activity":0.02,"bolussnooze":4.0,"basaliob":3};
         var meal_data = {"carbs":120,"boluses":11, "mealCOB":80};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         console.log(output);
         output.rate.should.equal(0.9);
         output.duration.should.equal(30);
@@ -640,7 +650,7 @@ describe('determine-basal', function ( ) {
         var currenttemp = {"duration":3,"rate":3.5,"temp":"absolute"}
         var iob_data = {"iob":2.701,"activity":0.0107,"bolussnooze":0.866,"basaliob":1.013,"netbasalinsulin":1.1,"hightempinsulin":1.8}
         var profile_data = {"max_iob":3,"type":"current","dia":3,"current_basal":0.9,"max_daily_basal":1.3,"max_basal":3.5,"min_bg":105,"max_bg":105,"sens":40,"carb_ratio":10}
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         //console.log(output);
         //output.rate.should.equal(0.9);
         //output.duration.should.equal(30);
@@ -653,7 +663,7 @@ describe('determine-basal', function ( ) {
         //var glucose_status = {"delta":1,"glucose":160,"avgdelta":1};
         var iob_data = {"iob":0.5,"activity":0.001,"bolussnooze":0.0,"basaliob":0.5};
         var autosens_data = {"ratio":0.5};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens_data, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens_data, meal_data, tempBasalFunctions);
         //console.log(output);
         output.rate.should.equal(0);
         output.duration.should.equal(30);
@@ -663,7 +673,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":5,"glucose":185,"long_avgdelta":5,"short_avgdelta":5};
         var iob_data = {"iob":0,"activity":-0.01,"bolussnooze":0};
         profile.current_basal_safety_multiplier = 1;
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.9);
         output.reason.should.match(/.*, adj. req. rate:.* to maxSafeBasal:.*, no temp, setting/);
     });
@@ -673,7 +683,7 @@ describe('determine-basal', function ( ) {
         var iob_data = {"iob":0,"activity":-0.01,"bolussnooze":0};
         profile.current_basal_safety_multiplier = null;
         profile.max_daily_safety_multiplier = 1;
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(1.3);
         output.reason.should.match(/.*, adj. req. rate:.* to maxSafeBasal:.*, no temp, setting/);
     });
@@ -684,7 +694,7 @@ describe('determine-basal', function ( ) {
         profile.max_basal = 5;
         profile.current_basal_safety_multiplier = 10;
         profile.max_daily_safety_multiplier = 10;
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(5);
         output.reason.should.match(/.*, adj. req. rate:.* to maxSafeBasal:.*, no temp, setting/);
     });
@@ -693,7 +703,7 @@ describe('determine-basal', function ( ) {
         var glucose_status = {"delta":5,"glucose":185,"long_avgdelta":5,"short_avgdelta":5};
 	var profile2 = {"max_iob":2.5,"dia":3,"type":"current","current_basal":0.025,"max_daily_basal":1.3,"max_basal":.05,"max_bg":120,"min_bg":110,"sens":200,"model":"523"};
 	var currenttemp = {"duration":0,"rate":0,"temp":"absolute"};
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile2, autosens, meal_data, tempBasalFunctions);
+        var output = determine(glucose_status, currenttemp, iob_data, profile2, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.05);
 	output.duration.should.equal(30);
         output.reason.should.match(/.*, adj. req. rate:.* to maxSafeBasal: 0.05, no temp, setting 0.05/);
@@ -702,27 +712,24 @@ describe('determine-basal', function ( ) {
     it('should match the basal rate precision available on a 523', function () {
         //var currenttemp = {"duration":30,"rate":0,"temp":"absolute"};
         var currenttemp = {"duration":0,"rate":0,"temp":"absolute"};
+        // BG at target => insulinReq 0 => the requested rate is the (rounded) basal itself
+        var glucose_status = {"delta":0,"glucose":110,"long_avgdelta":0,"short_avgdelta":0};
         profile.current_basal = 0.825;
         profile.model = "523";
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
-        //output.rate.should.equal(0);
-        //output.duration.should.equal(0);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.825);
         output.duration.should.equal(30);
-        output.reason.should.match(/in range.*/);
     });
 
     it('should match the basal rate precision available on a 522', function () {
         //var currenttemp = {"duration":30,"rate":0,"temp":"absolute"};
         var currenttemp = {"duration":0,"rate":0,"temp":"absolute"};
+        var glucose_status = {"delta":0,"glucose":110,"long_avgdelta":0,"short_avgdelta":0};
         profile.current_basal = 0.875;
         profile.model = "522";
-        var output = determine_basal(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
-        //output.rate.should.equal(0);
-        //output.duration.should.equal(0);
+        var output = determine(glucose_status, currenttemp, iob_data, profile, autosens, meal_data, tempBasalFunctions);
         output.rate.should.equal(0.9);
         output.duration.should.equal(30);
-        output.reason.should.match(/in range.*/);
     });
 
 });
