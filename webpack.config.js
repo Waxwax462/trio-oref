@@ -14,7 +14,15 @@ module.exports = {
     autosens: './lib/determine-basal/autosens.js',
     profile: './lib/profile/index.js',
     "autotunePrep": './lib/autotune-prep/index.js',
-    "autotuneCore": './lib/autotune/index.js'
+    "autotuneCore": './lib/autotune/index.js',
+    /*
+      FR-08. Trio runs autotune itself, in this bundle, so the half of FR-08 that
+      turns a tuning into a bounded adaptation has to be in the bundle too -
+      bin/oref0-autotune-adapt.js is a Node CLI and never runs on the phone.
+      Without this entry the consuming half in determineBasal would wait for
+      factors nothing could produce.
+    */
+    "autotuneAdapt": './lib/adaptation/autotune.js'
   },
   output: {
     path: path.resolve(__dirname, 'dist'),
@@ -79,6 +87,12 @@ module.exports = {
       entry: "autotuneCore.js",
       output: [
         "bundle/autotune-core.js"
+      ],
+    }),
+    new CopyRenameWebpackPlugin({
+      entry: "autotuneAdapt.js",
+      output: [
+        "bundle/autotune-adapt.js"
       ],
     }),
   ],

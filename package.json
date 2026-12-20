@@ -41,6 +41,7 @@
     "oref0-append-local-temptarget": "./bin/oref0-append-local-temptarget.sh",
     "oref0-autosens-loop": "./bin/oref0-autosens-loop.sh",
     "oref0-autotune": "./bin/oref0-autotune.sh",
+    "oref0-autotune-adapt": "./bin/oref0-autotune-adapt.js",
     "oref0-autotune-core": "./bin/oref0-autotune-core.js",
     "oref0-autotune-export-to-xlsx": "./bin/oref0-autotune-export-to-xlsx.py",
     "oref0-autotune-prep": "./bin/oref0-autotune-prep.js",
@@ -116,6 +117,7 @@
   },
   "devDependencies": {
     "copy-rename-webpack-plugin": "^1.0.2-alpha.0",
+    "terser-webpack-plugin": "^5.6.1",
     "coveralls": "^3.0.3",
     "istanbul": "^0.4.5",
     "mocha": "^5.2.0",
