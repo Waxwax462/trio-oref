@@ -245,6 +245,63 @@ describe('FR-04 determine-basal fixes', function () {
     });
 
     /*
+      half_basal_exercise_target: the guard around it was commented out, so an
+      absent setting became NaN - and this one does not merely skew a dose, it
+      stops the loop deciding at all.
+
+      With exercise_mode on and a temp target above 100, `c` is NaN, so
+      sensitivityRatio is NaN, so `sens` is NaN (the guard there tests
+      autosens_data, not the ratio), and determine_basal returns
+      "could not calculate eventualBG" with no rate and no duration - every
+      cycle, for as long as the temp target is held. That is exactly during
+      exercise. FR-15's supervisor cannot catch it either: the error path sets
+      no rate, so there is no out-of-range value to clamp.
+
+      Measured on the committed code, isolating the one key: with it, branch
+      high.no_temp_set, rate 1.4, ratio 0.75; without it, branch
+      error.no_eventual_bg and no dose.
+    */
+    describe('half_basal_exercise_target without a configured setting', function () {
+
+        var EXERCISE = { exercise_mode: true, temptargetSet: true, min_bg: 120, max_bg: 120 };
+
+        it('still produces a decision when the setting is absent', function () {
+            var rT = run({
+                glucose_status: { delta: 2, glucose: 130, long_avgdelta: 2, short_avgdelta: 2 }
+                , profile: Object.assign({}, EXERCISE, { half_basal_exercise_target: undefined })
+            });
+            (rT.decision.branch === 'error.no_eventual_bg').should.equal(false, rT.error);
+            isNaN(rT.sensitivityRatio).should.equal(false);
+        });
+
+        it('falls back to the same 160 that lib/profile defaults to', function () {
+            var absent = run({
+                glucose_status: { delta: 2, glucose: 130, long_avgdelta: 2, short_avgdelta: 2 }
+                , profile: Object.assign({}, EXERCISE, { half_basal_exercise_target: undefined })
+            });
+            var configured = run({
+                glucose_status: { delta: 2, glucose: 130, long_avgdelta: 2, short_avgdelta: 2 }
+                , profile: Object.assign({}, EXERCISE, { half_basal_exercise_target: 160 })
+            });
+            absent.sensitivityRatio.should.equal(configured.sensitivityRatio);
+            absent.rate.should.equal(configured.rate);
+        });
+
+        it('honours a configured setting', function () {
+            // A lower half-basal target makes the same temp target reduce more.
+            var gentle = run({
+                glucose_status: { delta: 2, glucose: 130, long_avgdelta: 2, short_avgdelta: 2 }
+                , profile: Object.assign({}, EXERCISE, { half_basal_exercise_target: 160 })
+            });
+            var aggressive = run({
+                glucose_status: { delta: 2, glucose: 130, long_avgdelta: 2, short_avgdelta: 2 }
+                , profile: Object.assign({}, EXERCISE, { half_basal_exercise_target: 130 })
+            });
+            aggressive.sensitivityRatio.should.be.below(gentle.sensitivityRatio);
+        });
+    });
+
+    /*
       Implicit globals: tdd_before, csf and sensitivityRatio were assigned without
       ever being declared. Trio runs these bundles in a long-lived JavaScriptCore
       context, so an implicit global outlives the cycle that wrote it - the same
