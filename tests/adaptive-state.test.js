@@ -234,6 +234,15 @@ describe('FR-02 adaptive_state', function () {
                 copy.decision = Object.assign({}, copy.decision);
                 delete copy.decision.meal_detection;
             }
+
+            // FR-07, same reasoning as FR-06 above: the channel only runs for a
+            // caller that carries state, and what would break this claim is the
+            // channel *acting*, so that is asserted rather than deleted.
+            if (copy.decision && copy.decision.activity) {
+                copy.decision.activity.actionable.should.equal(false);
+                copy.decision = Object.assign({}, copy.decision);
+                delete copy.decision.activity;
+            }
             return copy;
         }
 

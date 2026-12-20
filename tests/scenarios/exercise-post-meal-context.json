@@ -1,0 +1,58 @@
+{
+  "name": "exercise-post-meal-context",
+  "description": "FR-07's actual problem case: 30 g announced with a 3 U bolus, then exercise starting 20 min later with that bolus still working, and no temp target set. Mirrors exercise-no-temptarget - which the status quo survives on BG alone at the cost of ~12 carbsReq prompts, i.e. human intervention - and adds the HealthKit context channel plus a decaying post-exercise tail. The measured question is whether the channel removes those prompts, since reducing user interaction is what the FR means by autonomy. This is also the case where FR-07 has a lever at all: it can only withhold insulin, so it helps when there is insulin to withhold.",
+  "start": "2024-01-01T16:00:00.000Z",
+  "duration_hours": 8,
+  "seed": 51,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "body": {
+    "start_bg": 130,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "meals": [
+    {
+      "at_minutes": 10,
+      "grams": 30,
+      "announced": true,
+      "delay": 15,
+      "duration": 150
+    }
+  ],
+  "boluses": [
+    {
+      "at_minutes": 10,
+      "units": 3
+    }
+  ],
+  "disturbances": [
+    {
+      "from_minutes": 30,
+      "to_minutes": 150,
+      "isf_factor": 2.5,
+      "tail_minutes": 150
+    }
+  ],
+  "activity": [
+    {
+      "from_minutes": 22,
+      "to_minutes": 145,
+      "hr_peak": 134,
+      "steps_per_5m": 350,
+      "ramp_minutes": 12,
+      "recovery_minutes": 30
+    }
+  ],
+  "activity_baseline_hr": 62,
+  "expect_note": "No `expect` block on purpose: this scenario exists for the channel-off versus channel-on comparison, which a per-run guardrail cannot express. The measured pair is asserted in tests/activity-context.test.js."
+}
