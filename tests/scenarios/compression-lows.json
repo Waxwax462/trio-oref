@@ -1,0 +1,29 @@
+{
+  "name": "compression-lows",
+  "description": "Flat body at 115 with a clean sensor, interrupted by four compression artefacts (lying on the site). The body never moves, so every unit the loop delivers here is a reaction to an artefact. What makes this scenario different from sensor-noise is the shape: each artefact falls ~45 mg/dL and recovers, and it is the recovery - indistinguishable from a real rise to the delta averages - that earns an SMB. Net insulin and SMB count are the metrics that matter; TIR is reported against true BG, which is flat by construction.",
+  "start": "2024-01-01T00:00:00.000Z",
+  "duration_hours": 12,
+  "seed": 73,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_always": true
+  },
+  "body": {
+    "start_bg": 115,
+    "isf": 50,
+    "noise_sd": 2,
+    "sensor_artifacts": [
+      { "at_minutes": 120, "duration_minutes": 25, "depth": 45 },
+      { "at_minutes": 265, "duration_minutes": 30, "depth": 55 },
+      { "at_minutes": 420, "duration_minutes": 20, "depth": 40 },
+      { "at_minutes": 580, "duration_minutes": 35, "depth": 50 }
+    ]
+  },
+  "expect_note": "No `expect` block yet, deliberately. This scenario is introduced in the same commit as the FR-05 estimator it exists to exercise, and recording guardrails against the new behaviour would assert that behaviour correct by construction. The FR-05 test asserts the estimator-on run against the estimator-off run of this same scenario instead, which is a comparison neither side can win by definition. Record guardrails here once the estimator's default has been settled."
+}

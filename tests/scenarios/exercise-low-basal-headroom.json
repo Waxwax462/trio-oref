@@ -1,0 +1,63 @@
+{
+  "name": "exercise-low-basal-headroom",
+  "description": "Same activity, but on a 0.5 U/h basal with 4 U of bolus on board. Zero-temping can only give back 0.5 U/h, so the loop runs out of headroom - this is the case FR-07 and FR-14 have to improve.",
+  "start": "2024-01-01T16:00:00.000Z",
+  "duration_hours": 8,
+  "seed": 52,
+  "basal": 0.5,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "body": {
+    "start_bg": 140,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "meals": [
+    {
+      "at_minutes": 10,
+      "grams": 40,
+      "announced": true,
+      "delay": 15,
+      "duration": 150
+    }
+  ],
+  "boluses": [
+    {
+      "at_minutes": 10,
+      "units": 4
+    }
+  ],
+  "disturbances": [
+    {
+      "from_minutes": 30,
+      "to_minutes": 150,
+      "isf_factor": 2.5
+    }
+  ],
+  "expect": {
+    "tir_min": 28,
+    "tbr_70_max": 86,
+    "tbr_54_max": 72.88,
+    "tar_180_max": 5,
+    "insulin_per_day_max": -5.14
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 31.3,
+    "tbr_70": 68.8,
+    "tbr_54": 58.3,
+    "tar_180": 0,
+    "gri": 100,
+    "smb_count": 2,
+    "insulin_per_day": -6.86,
+    "carbs_req_events": 38
+  }
+}

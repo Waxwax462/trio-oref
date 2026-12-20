@@ -1,0 +1,44 @@
+{
+  "name": "override-reduced-basal",
+  "description": "A user bolus that overshoots while a 50% profile override is active, so the loop has to hold a zero temp to head off the resulting low. None of the other scenarios enables an override, so none of them can reach the FR-04 overrideFactor precedence defect: overrideFactor appears in a division only in the zero-temp and SMB-temp duration, which is reached only when the loop is suspending for a predicted low. This scenario exists to make that arithmetic observable.",
+  "start": "2024-01-01T06:00:00.000Z",
+  "duration_hours": 10,
+  "seed": 27,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "custom_variables": {
+    "useOverride": true,
+    "overridePercentage": 50,
+    "overrideTarget": 0
+  },
+  "body": {
+    "start_bg": 170,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "meals": [
+    {
+      "at_minutes": 60,
+      "grams": 30,
+      "delay": 15,
+      "duration": 120,
+      "announced": true
+    }
+  ],
+  "expect_note": "No expect block yet: the guardrails for the other scenarios were recorded with `oref0-replay --record` against the pre-FR-04 algorithm, and recording this one's against the fixed algorithm in the same commit that fixes it would assert the new behaviour is correct by construction. Record it once the override arithmetic has been reviewed.",
+  "boluses": [
+    {
+      "at_minutes": 60,
+      "units": 5.0
+    }
+  ]
+}

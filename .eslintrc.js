@@ -255,5 +255,41 @@ module.exports = {
         "wrap-regex": "off",
         "yield-star-spacing": "error",
         "yoda": "off"
-    }
+    },
+    /*
+      FR-04: determine-basal.js had three variables (tdd_before, csf,
+      sensitivityRatio) assigned without ever being declared. Trio runs these
+      bundles in a long-lived JavaScriptCore context, where an implicit global
+      outlives the cycle that wrote it, so the next cycle can read a stale value -
+      the same mechanism as the isfLookup cache in #18. sensitivityRatio is the
+      one that matters, since it scales both ISF and basal for the whole cycle.
+
+      Scoped to this directory rather than enabled repo-wide, so turning it on did
+      not require auditing every file at once. ecmaVersion is raised here because
+      determine-basal.js already uses let/const, which the repo-wide setting of 5
+      would reject before reaching these rules.
+    */
+    "overrides": [
+        {
+            "files": ["lib/determine-basal/**/*.js"],
+            "parserOptions": { "ecmaVersion": 2020 },
+            "rules": {
+                "no-undef": "error",
+                "no-implicit-globals": "error"
+            }
+        },
+        /*
+          FR-05: the same rules for lib/glucose/. New code under a reused
+          JavaScriptCore context should not be able to leak a global in the
+          first place, and this module is written in ES5 syntax so the
+          repo-wide ecmaVersion needs no raising here.
+        */
+        {
+            "files": ["lib/glucose/**/*.js"],
+            "rules": {
+                "no-undef": "error",
+                "no-implicit-globals": "error"
+            }
+        }
+    ]
 };

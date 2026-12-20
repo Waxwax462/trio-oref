@@ -2,6 +2,20 @@
 
 Algorithm for OpenAPS implementations. To get started with OpenAPS, see the [OpenAPS documentation](http://openaps.readthedocs.org/en/latest/)
 
+## Testing algorithm changes
+
+`npm test` runs the unit suite. For behavioural changes to the loop itself, use the
+replay harness, which runs the complete pipeline in 5-minute steps against
+simulation scenarios and reports TIR/TBR/TAR, GRI, insulin and SMB counts:
+
+```
+npm run replay           # all scenarios
+npm run replay:check     # non-zero exit if a scenario regresses
+```
+
+See [docs/replay-harness.md](docs/replay-harness.md) for what is simulated, what the
+numbers mean (and do not mean), and how to add a scenario.
+
 ## Installing oref0
 
 Install tools globally:

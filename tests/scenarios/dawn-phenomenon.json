@@ -1,0 +1,47 @@
+{
+  "name": "dawn-phenomenon",
+  "description": "Overnight run with a rising drift from 03:00 to 07:00 (profile basal too low in the early morning). The FR-11 case.",
+  "start": "2024-01-01T22:00:00.000Z",
+  "duration_hours": 10,
+  "seed": 71,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_always": true
+  },
+  "body": {
+    "start_bg": 105,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "disturbances": [
+    {
+      "from_minutes": 300,
+      "to_minutes": 540,
+      "drift": 2.2
+    }
+  ],
+  "expect": {
+    "tir_min": 97,
+    "tbr_70_max": 3,
+    "tbr_54_max": 1,
+    "tar_180_max": 5,
+    "insulin_per_day_max": 6.57
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 100,
+    "tbr_70": 0,
+    "tbr_54": 0,
+    "tar_180": 0,
+    "gri": 0,
+    "smb_count": 24,
+    "insulin_per_day": 5.26,
+    "carbs_req_events": 0
+  }
+}

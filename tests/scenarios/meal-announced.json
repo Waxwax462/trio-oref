@@ -1,0 +1,56 @@
+{
+  "name": "meal-announced",
+  "description": "50 g announced with a matching meal bolus. Reference case for how the loop handles a known meal.",
+  "start": "2024-01-01T06:00:00.000Z",
+  "duration_hours": 8,
+  "seed": 21,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 8,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "body": {
+    "start_bg": 110,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "meals": [
+    {
+      "at_minutes": 60,
+      "grams": 50,
+      "announced": true,
+      "delay": 15,
+      "duration": 180
+    }
+  ],
+  "boluses": [
+    {
+      "at_minutes": 60,
+      "units": 5
+    }
+  ],
+  "expect": {
+    "tir_min": 96,
+    "tbr_70_max": 3,
+    "tbr_54_max": 1,
+    "tar_180_max": 6,
+    "insulin_per_day_max": 1.72
+  },
+  "expect_note": "Status-quo guardrails recorded with `oref0-replay --record`, not clinical targets. They exist so CI notices a regression; tighten them when a change actually improves the scenario, and re-record only with the reason stated in the commit message.",
+  "measured_baseline": {
+    "tir_70_180": 99,
+    "tbr_70": 0,
+    "tbr_54": 0,
+    "tar_180": 1,
+    "gri": 0.8,
+    "smb_count": 11,
+    "insulin_per_day": 0.72,
+    "carbs_req_events": 6
+  }
+}

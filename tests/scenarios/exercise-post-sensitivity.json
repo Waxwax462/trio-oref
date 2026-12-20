@@ -1,0 +1,43 @@
+{
+  "name": "exercise-post-sensitivity",
+  "description": "FR-07. A 90 min moderate session with no temp target set, against a body whose raised insulin sensitivity decays over three hours afterwards rather than snapping back. The context channel (HR, steps) is specified separately from the disturbance and deliberately out of step with it: heart rate rises 10 min before sensitivity does and has recovered 2 h before sensitivity has. That gap is the thing worth testing - a channel aligned with the disturbance would be an oracle, not a sensor.",
+  "start": "2024-01-01T17:00:00.000Z",
+  "duration_hours": 8,
+  "seed": 51,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "body": {
+    "start_bg": 120,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "disturbances": [
+    {
+      "from_minutes": 40,
+      "to_minutes": 130,
+      "isf_factor": 2.2,
+      "tail_minutes": 180
+    }
+  ],
+  "activity": [
+    {
+      "from_minutes": 30,
+      "to_minutes": 120,
+      "hr_peak": 138,
+      "steps_per_5m": 380,
+      "ramp_minutes": 10,
+      "recovery_minutes": 25
+    }
+  ],
+  "activity_baseline_hr": 58,
+  "expect_note": "Ships without an `expect` block on purpose. The point of this scenario is the comparison between the channel off and on, which a per-run guardrail cannot express; recording a baseline here would freeze whichever behaviour happened to exist when it was written. The measured figures live in the FR-07 tests, where the off/on pair is asserted directly."
+}
