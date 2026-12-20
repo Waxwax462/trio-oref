@@ -558,6 +558,59 @@ describe('FR-15 safety supervisor', function () {
         });
     });
 
+    describe('the bolus bound against an adapted basal (FR-08)', function () {
+
+        /*
+          Same class of defect as FR-06's silent veto, one layer down.
+
+          FR-08 adapts profile.current_basal inside determine_basal, against a
+          copy; the safety context still carries the user's own profile. Bounding
+          a correctly raised SMB with the unraised basal restores exactly the
+          un-adapted cap, so no metric moves to report it. The bound therefore
+          reads the basal the decision actually used.
+        */
+
+        function bound(profileBasal, recordedBasal) {
+            var rT = recordedBasal === undefined ? null
+                : { decision: { inputs: { current_basal: recordedBasal } } };
+            return supervisor._internal.maxBolusBound(
+                { current_basal: profileBasal, maxSMBBasalMinutes: 30 }, {}, rT);
+        }
+
+        it('should widen with the basal the decision used', function () {
+            bound(1.0, 1.2).should.equal(0.6);
+        });
+
+        it('should be unchanged when nothing adapted the basal', function () {
+            bound(1.0, 1.0).should.equal(0.5);
+        });
+
+        it('should never shrink below the profile bound', function () {
+            // A lowered basal must not start vetoing boluses that were fine
+            // before: this fix may only ever widen.
+            bound(1.0, 0.8).should.equal(0.5);
+        });
+
+        it('should ignore a non-finite recorded basal', function () {
+            bound(1.0, NaN).should.equal(0.5);
+            bound(1.0, 0).should.equal(0.5);
+        });
+
+        it('should fall back to the profile with no telemetry at all', function () {
+            bound(1.0, undefined).should.equal(0.5);
+        });
+
+        it('should not clamp a bolus the adapted basal authorises', function () {
+            var profile = { current_basal: 1.0, maxSMBBasalMinutes: 30, max_basal: 10
+                , max_daily_basal: 1.0, model: '754', max_iob: 6 };
+            var rT = { rate: 1.2, duration: 30, units: 0.6
+                , decision: { inputs: { current_basal: 1.2 } } };
+            supervisor.check(rT, { profile: profile, microBolusAllowed: true });
+            rT.units.should.equal(0.6);
+        });
+
+    });
+
     describe('robustness', function () {
 
         it('should never throw on a malformed result', function () {
