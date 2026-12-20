@@ -1,0 +1,25 @@
+{
+  "name": "basal-underset",
+  "description": "The profile's basal rate is genuinely too low for the body: a constant upward drift means scheduled basal does not balance endogenous glucose production. This is the mismatch autotune exists to find, and the scenario FR-08's basal adaptation is measured on. The loop can compensate with temp basals and SMB, so the cost shows up as permanently elevated BG and constant correction rather than as a runaway.",
+  "start": "2024-01-01T00:00:00.000Z",
+  "duration_hours": 24,
+  "seed": 73,
+  "basal": 1,
+  "isf": 50,
+  "carb_ratio": 10,
+  "target": 100,
+  "dia": 6,
+  "baseline_drift": 1.5,
+  "profile": {
+    "max_iob": 6,
+    "enableUAM": true,
+    "enableSMB_with_COB": true,
+    "enableSMB_after_carbs": true
+  },
+  "body": {
+    "start_bg": 110,
+    "isf": 50,
+    "noise_sd": 2
+  },
+  "expect_note": "Ships without an `expect` block on purpose. Recording guardrails against a feature in the same commit that adds the feature asserts it correct by construction; the comparison that matters is adaptation off vs on, which tests/adaptation-autotune.test.js makes directly."
+}
