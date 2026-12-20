@@ -17,6 +17,7 @@
                                                guardrails from the current run
     oref0-replay --verbose                     per-cycle trace, algorithm logs included
     oref0-replay --adaptive-state              carry FR-02 adaptation state between cycles
+    oref0-replay --estimator                   force the FR-05 CGM estimator on for every scenario
 
   The simulated body is intentionally simple (see lib/sim/patient.js): absolute
   numbers are not clinical predictions. The purpose is comparing two algorithm
@@ -31,7 +32,7 @@ var metrics = require('../lib/replay/metrics');
 var SCENARIO_DIR = path.join(__dirname, '..', 'tests', 'scenarios');
 
 function parseArgs(argv) {
-    var opts = { scenarios: [], verbose: false, check: false, branches: false, record: false, json: null, compare: null, adaptiveState: false };
+    var opts = { scenarios: [], verbose: false, check: false, branches: false, record: false, json: null, compare: null, adaptiveState: false, estimator: false };
     for (var i = 0; i < argv.length; i++) {
         var arg = argv[i];
         if (arg === '--scenario' || arg === '-s') { opts.scenarios.push(argv[++i]); }
@@ -42,6 +43,7 @@ function parseArgs(argv) {
         else if (arg === '--record') { opts.record = true; }
         else if (arg === '--branches') { opts.branches = true; }
         else if (arg === '--adaptive-state') { opts.adaptiveState = true; }
+        else if (arg === '--estimator') { opts.estimator = true; }
         else if (arg === '--help' || arg === '-h') { opts.help = true; }
         else { opts.scenarios.push(arg); }
     }
@@ -142,6 +144,17 @@ function main() {
     var failed = 0;
 
     scenarios.forEach(function (scenario) {
+        /*
+          FR-05: --estimator switches the CGM estimator on for scenarios that do
+          not declare it, so the same scenario can be run both ways and diffed
+          with --compare. Without the flag every pre-FR-05 scenario stays on the
+          pre-FR-05 path, which keeps it usable as the reference.
+        */
+        if (opts.estimator) {
+            scenario = Object.assign({}, scenario, {
+                profile: Object.assign({}, scenario.profile || {}, { enableGlucoseEstimator: true })
+            });
+        }
         var result = engine.run(scenario, { verbose: opts.verbose, adaptiveState: opts.adaptiveState });
         var summary = metrics.summarize(result.cycles);
         report.runs[scenario.name] = { summary: summary, cycles: result.cycles };

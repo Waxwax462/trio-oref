@@ -277,6 +277,19 @@ module.exports = {
                 "no-undef": "error",
                 "no-implicit-globals": "error"
             }
+        },
+        /*
+          FR-05: the same rules for lib/glucose/. New code under a reused
+          JavaScriptCore context should not be able to leak a global in the
+          first place, and this module is written in ES5 syntax so the
+          repo-wide ecmaVersion needs no raising here.
+        */
+        {
+            "files": ["lib/glucose/**/*.js"],
+            "rules": {
+                "no-undef": "error",
+                "no-implicit-globals": "error"
+            }
         }
     ]
 };
