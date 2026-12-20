@@ -217,6 +217,23 @@ describe('FR-02 adaptive_state', function () {
                 delete adaptation.adaptive_state_reset_reason;
                 copy.decision = Object.assign({}, copy.decision, { adaptation: adaptation });
             }
+
+            /*
+              FR-06's detector only runs when a caller carries state, so its
+              telemetry legitimately differs between the two callers. It is an
+              observation rather than a dose, so excluding it leaves this
+              acceptance claim intact.
+
+              But deleting the section outright would also delete the evidence
+              of the one thing that *would* break the claim - the detector
+              raising the SMB cap - so that is asserted here rather than
+              assumed away.
+            */
+            if (copy.decision && copy.decision.meal_detection) {
+                copy.decision.meal_detection.should.not.have.property('cap_raised_to');
+                copy.decision = Object.assign({}, copy.decision);
+                delete copy.decision.meal_detection;
+            }
             return copy;
         }
 

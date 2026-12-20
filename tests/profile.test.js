@@ -44,11 +44,23 @@ describe('Profile', function ( ) {
     });
 
 
-    var currentTime = new Date();
-    var creationDate = new Date(currentTime.getTime() - (5 * 60 * 1000));
+    /*
+      Computed per test, not once at load.
+
+      Mocha requires every test file before it runs any of them, so a date
+      captured here is the time the *suite* started. This fixture is a
+      twenty-minute temptarget created five minutes earlier, so it expired
+      fifteen minutes into the run - and once the suite grew past that, this
+      test began reading the fallback target of 100 instead of 80. It is a
+      stale fixture rather than a regression, and it would fail the same way on
+      any slow machine.
+    */
+    function minutesAgo(minutes) {
+        return new Date(Date.now() - minutes * 60 * 1000);
+    }
 
     it('should create a profile with temptarget set', function() {
-        var profile = require('../lib/profile')(_.merge({}, baseInputs, { temptargets: [{'eventType':'Temporary Target', 'reason':'Eating Soon', 'targetTop':80, 'targetBottom':80, 'duration':20, 'created_at': creationDate}]}));
+        var profile = require('../lib/profile')(_.merge({}, baseInputs, { temptargets: [{'eventType':'Temporary Target', 'reason':'Eating Soon', 'targetTop':80, 'targetBottom':80, 'duration':20, 'created_at': minutesAgo(5)}]}));
         profile.max_iob.should.equal(0);
         profile.dia.should.equal(3);
         profile.sens.should.equal(100);
@@ -60,9 +72,8 @@ describe('Profile', function ( ) {
     });
 
 
-    var pastDate = new Date(currentTime.getTime() - 90*60*1000);
     it('should create a profile ignoring an out of date temptarget', function() {
-        var profile = require('../lib/profile')(_.merge({}, baseInputs, { temptargets: [{'eventType':'Temporary Target', 'reason':'Eating Soon', 'targetTop':80, 'targetBottom':80, 'duration':20, 'created_at': pastDate}]}));
+        var profile = require('../lib/profile')(_.merge({}, baseInputs, { temptargets: [{'eventType':'Temporary Target', 'reason':'Eating Soon', 'targetTop':80, 'targetBottom':80, 'duration':20, 'created_at': minutesAgo(90)}]}));
         profile.max_iob.should.equal(0);
         profile.dia.should.equal(3);
         profile.sens.should.equal(100);
@@ -73,7 +84,7 @@ describe('Profile', function ( ) {
     });
 
     it('should create a profile ignoring a temptarget with 0 duration', function() {
-        var profile = require('../lib/profile')(_.merge({}, baseInputs, { temptargets: [{'eventType':'Temporary Target', 'reason':'Eating Soon', 'targetTop':80, 'targetBottom':80, 'duration':0, 'created_at': creationDate}]}));
+        var profile = require('../lib/profile')(_.merge({}, baseInputs, { temptargets: [{'eventType':'Temporary Target', 'reason':'Eating Soon', 'targetTop':80, 'targetBottom':80, 'duration':0, 'created_at': minutesAgo(5)}]}));
         profile.max_iob.should.equal(0);
         profile.dia.should.equal(3);
         profile.sens.should.equal(100);

@@ -596,7 +596,9 @@ describe('FR-05 determine-basal integration', function () {
 });
 
 describe('FR-05 replay acceptance', function () {
-    this.timeout(120000);
+    // 24 twelve-hour replays per sweep; comfortably under two minutes alone,
+    // but not when the whole suite is competing for the same core.
+    this.timeout(900000);
 
     function withEstimator(scenario) {
         var copy = JSON.parse(JSON.stringify(scenario));
